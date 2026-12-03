@@ -1,3 +1,5 @@
+from fractions import Fraction
+
 from .store import covers, identity, integer, overlap, plus, require
 
 
@@ -31,6 +33,7 @@ def configure(s, p):
                 require(p.get('versions', {}).get('direction/' + key) == existing[key]['version'], '缺少关联方向版本', 'VERSION_CONFLICT')
         rule = dict(geometry, direction=key, valid_from=start, valid_until=end,
                     single_width=e['single_width'], normal_width=e['normal_width'], allowed_materials=materials,
+                    max_shift=None if e.get('max_shift') is None else integer(e.get('max_shift')),
                     max_snow=integer(e['max_snow']), evidence_minutes=integer(e['evidence_minutes'], 1),
                     retest_minutes=integer(e.get('retest_minutes', 30), 1),
                     service=integer(e.get('service', 0)), priority=integer(e.get('priority', 0)))
@@ -59,10 +62,35 @@ def segment(s, data):
     return road
 
 
+def clearance_bands(raw, road, width):
+    if raw is None:
+        return None
+    require(isinstance(raw, list) and raw, '净空带格式无效')
+    bands = []
+    for band in raw:
+        require(isinstance(band, list) and len(band) == 2, '净空带格式无效')
+        lo, hi = integer(band[0]), integer(band[1])
+        require(lo < hi <= road['physical_width'], '净空带端点超出实体路宽')
+        bands.append([lo, hi])
+    bands.sort()
+    merged = []
+    for lo, hi in bands:
+        if merged and lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    require(max(hi - lo for lo, hi in merged) == integer(width), '最宽净空带与申报宽度不符')
+    return merged
+
+
 def measurements(p, road):
     require(integer(p['width']) <= road['physical_width'], '宽度超出路面')
     require(type(p['ice']) is bool, '冰情必须为布尔值')
-    return dict(width=p['width'], snow=integer(p['snow']), ice=p['ice'])
+    data = dict(width=p['width'], snow=integer(p['snow']), ice=p['ice'])
+    bands = clearance_bands(p.get('bands'), road, p['width'])
+    if bands is not None:
+        data['bands'] = bands
+    return data
 
 
 def compliant(e, rule, threshold='normal_width'):
@@ -137,6 +165,121 @@ def partitions(length, spans):
     return [dict(start=a, end=b) for a, b in zip(points, points[1:])]
 
 
+def commitment_live(d, at):
+    return (d['state'] == 'single' and not d.get('commitment') and d['at'] <= at < d['until']
+            and not (d.get('withdrawn_at') and d['withdrawn_at'] <= at))
+
+
+def merged(intervals):
+    out = []
+    for lo, hi in sorted(intervals):
+        if out and lo <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], hi))
+        else:
+            out.append((lo, hi))
+    return out
+
+
+def centerline(coverage, width, max_shift):
+    """贴近约定路缘的可行走廊中取有余量的中心线，不可行时返回 None。"""
+    half = Fraction(width, 2)
+    candidates = []
+    for span in coverage:
+        options = [(Fraction(lo) + half, Fraction(hi) - half)
+                   for lo, hi in span.get('bands') or [] if hi - lo >= width]
+        if not options:
+            return None
+        candidates.append(options)
+    rate = Fraction(max_shift)
+    lengths = [span['end'] - span['start'] for span in coverage]
+
+    def step(reach, options, i):
+        drift = rate * lengths[i]
+        out = []
+        for lo, hi in options:
+            for a, b in reach:
+                start, end = max(a, lo), min(b, hi)
+                if start <= end:
+                    out.append((max(lo, start - drift), min(hi, end + drift)))
+        return merged(out)
+
+    chosen = []
+    reach = [(Fraction(0), Fraction(10**15))]
+    for i, options in enumerate(candidates):
+        pick = None
+        for option in options:
+            rest = step(reach, [option], i)
+            for j in range(i + 1, len(candidates)):
+                rest = step(rest, candidates[j], j) if rest else rest
+                if not rest:
+                    break
+            if rest:
+                pick = option
+                break
+        if pick is None:
+            return None
+        chosen.append(pick)
+        reach = step(reach, [pick], i)
+
+    bounds = [chosen[0]]
+    for i in range(1, len(chosen)):
+        bounds.append((max(chosen[i - 1][0], chosen[i][0]), min(chosen[i - 1][1], chosen[i][1])))
+    bounds.append(chosen[-1])
+    miles = [coverage[0]['start']] + [span['end'] for span in coverage]
+    margin = min((rate * abs(miles[k] - miles[j]) + bounds[j][1] - bounds[k][0]) / 2
+                 for j in range(len(bounds)) for k in range(len(bounds)))
+    if margin < 0:
+        return None
+    shrunk = [(lo + margin, hi - margin) for lo, hi in bounds]
+    forward = [shrunk[0]]
+    for i, length in enumerate(lengths):
+        drift = rate * length
+        lo, hi = forward[-1]
+        forward.append((max(shrunk[i + 1][0], lo - drift), min(shrunk[i + 1][1], hi + drift)))
+    backward = [shrunk[-1]]
+    for i in range(len(lengths) - 1, -1, -1):
+        drift = rate * lengths[i]
+        lo, hi = backward[-1]
+        backward.append((max(shrunk[i][0], lo - drift), min(shrunk[i][1], hi + drift)))
+    backward.reverse()
+    feasible = [(max(f[0], b[0]), min(f[1], b[1])) for f, b in zip(forward, backward)]
+    if any(lo > hi for lo, hi in feasible):
+        return None
+    points = [(feasible[-1][0] + feasible[-1][1]) / 2]
+    for lo, hi in reversed(feasible[:-1]):
+        points.append(min(max(points[-1], lo), hi))
+    points.reverse()
+
+    def centimeters(v):
+        return int(v) if v.denominator == 1 else float(v)
+
+    return {'points': [[miles[i], centimeters(p)] for i, p in enumerate(points)], 'width': width}
+
+
+def line_check(line, coverage):
+    """原承诺中心线在当前证据分区下不能维持的区间列表，空列表表示可以维持。"""
+    pts = [(Fraction(m), Fraction(y)) for m, y in line['points']]
+    half = Fraction(line['width'], 2)
+
+    def at(mile):
+        mile = Fraction(mile)
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if x0 <= mile <= x1:
+                return y0 if x1 == x0 else y0 + (y1 - y0) * (mile - x0) / (x1 - x0)
+        return None
+
+    failing = []
+    for span in coverage:
+        bands = span.get('bands') or []
+        miles = [span['start'], span['end']] + [m for m, _ in pts[1:-1] if span['start'] < m < span['end']]
+        values = [at(m) for m in miles]
+        low = min(values, default=None) if all(v is not None for v in values) else None
+        high = max(values, default=None) if all(v is not None for v in values) else None
+        if low is None or not any(Fraction(lo) <= low - half and high + half <= Fraction(hi) for lo, hi in bands):
+            failing.append(dict(start=span['start'], end=span['end']))
+    return failing
+
+
 def conditions(s, direction, at, known=None, cutoff=None):
     rule = rule_at(s, direction['id'], at, known, cutoff)
     result = dict(direction=direction['id'], rule=rule['id'] if rule else None, coverage=[],
@@ -144,6 +287,7 @@ def conditions(s, direction, at, known=None, cutoff=None):
     if not rule:
         result['reasons'].append('NO_RULE')
         return result
+    shift_limit = rule.get('max_shift')
     def relevant(kind):
         return [v for v in s.all(kind, known, cutoff) if v['direction'] == direction['id']]
     all_evidence = {e['id']:e for e in relevant('evidence')}
@@ -166,6 +310,16 @@ def conditions(s, direction, at, known=None, cutoff=None):
             expiry = plus(latest, rule['evidence_minutes'])
             expires.append(expiry)
             span.update(width=min(v[0] for v in values), snow=max(v[1] for v in values), ice=any(v[2] for v in values))
+            if shift_limit is not None:
+                band_sets = [e.get('bands') for e in top]
+                if all(b is not None for b in band_sets):
+                    if len({tuple(map(tuple, b)) for b in band_sets}) == 1:
+                        span['bands'] = band_sets[0]
+                    else:
+                        span['bands'] = None
+                        reasons.append('CONFLICTING_EVIDENCE')
+                else:
+                    span['bands'] = None
             if at >= expiry:
                 reasons.append('EVIDENCE_EXPIRED')
             if len(set(values)) > 1:
@@ -195,6 +349,12 @@ def conditions(s, direction, at, known=None, cutoff=None):
     result['normal'] = result['single'] and all(span['width'] >= rule['normal_width'] for span in result['coverage'])
     result['expires_at'] = min(expires, default=None)
     result['rank'] = [-rule['service'], -rule['priority'], direction['id']]
+    if shift_limit is not None:
+        line = centerline(result['coverage'], rule['single_width'], shift_limit) if result['single'] else None
+        if result['single'] and line is None:
+            result['reasons'] = sorted(result['reasons'] + ['NO_CENTERLINE'])
+            result['single'] = False
+        result['line'] = line
     return result
 
 
@@ -204,12 +364,19 @@ def evaluate(s, key, at, known=None, cutoff=None, until=None):
     direction = directions[key]
     keys = sorted({key, direction['pair']} - {None})
     results = [conditions(s, directions[k], at, known, cutoff) for k in keys]
-    commitments = [d for d in s.all('decision', known, cutoff) if d['direction'] in keys and d['state'] == 'single'
-                   and not d.get('commitment') and d['at'] <= at < d['until']]
+    commitments = [d for d in s.all('decision', known, cutoff) if d['direction'] in keys and commitment_live(d, at)]
     active = sorted(commitments, key=lambda d: (d['at'], d['seq'], d['id']), reverse=True)
     for result in results:
         result.update(state='normal' if result['normal'] else 'closed', until=None)
     if direction['group'] and not all(r['normal'] for r in results):
+        by_direction = {r['direction']: r for r in results}
+        for d in active:
+            if d.get('line') and d['direction'] in by_direction and 'withdrawal' not in by_direction[d['direction']]:
+                failing = line_check(d['line'], by_direction[d['direction']]['coverage'])
+                if failing:
+                    by_direction[d['direction']]['withdrawal'] = dict(commitment=d['id'], line=d['line'], spans=failing)
+        withdrawn = {r['withdrawal']['commitment'] for r in results if 'withdrawal' in r}
+        active = [d for d in active if d['id'] not in withdrawn]
         eligible = {r['direction']: r for r in results if r['single']}
         prior = next((d for d in active if d['direction'] in eligible), None)
         winner = eligible[prior['direction']] if prior else min(eligible.values(), key=lambda r: r['rank'], default=None)
@@ -237,6 +404,13 @@ def assess(s, p):
         require(shift['status'] == 'open' and shift['start_at'] <= at < shift['end_at'],
                 '承诺责任须由有效班次承担', 'SHIFT_WINDOW')
     results = evaluate(s, p['direction'], at, s.received, until=end)
+    for result in results:
+        withdrawal = result.get('withdrawal')
+        if withdrawal:
+            old = s.get('decision', withdrawal['commitment'])
+            if old.get('withdrawn_at') is None:
+                s.put('decision', old['id'], dict(old, withdrawn_at=at, withdrawn_by=p['command_id'],
+                                                  unmaintainable=withdrawal['spans']))
     for result in results:
         key = f'{p["command_id"]}/{result["direction"]}'
         s.create('decision', key, dict(result, at=at, responsibility=p.get('shift')))

@@ -52,7 +52,7 @@ def handover(s, p):
                     detail['order'] = detached
     promises = []
     for d in s.all('decision'):
-        if d.get('responsibility') != outgoing['id'] or d['state'] != 'single' or d.get('commitment') or not d['at'] <= s.at < d['until']:
+        if d.get('responsibility') != outgoing['id'] or not road.commitment_live(d, s.at):
             continue
         current = next(r for r in road.evaluate(s, d['direction'], s.at) if r['direction'] == d['direction'])
         supported = current['state'] == 'single' and current.get('commitment') == d['id']

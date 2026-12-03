@@ -183,6 +183,82 @@ class CLI(unittest.TestCase):
         self.assertEqual(sum(i['clear']['confirmed_m'] for i in audit['services']),200)
 
 
+    def test_centerline_corridor_issue_review_withdrawal_and_reissue(self):
+        rows = self.load('centerline')
+        # 两段直接相接：逐段净宽达标但分界处无法横移，不能签发
+        decision,_ = self.direction('甲向',5,5)
+        self.assertEqual((decision['state'],decision['reasons']),('closed',['NO_CENTERLINE']))
+        # 中间留 10 米连续净空：签发过渡中心线
+        decision,_ = self.direction('乙向',9,9)
+        self.assertEqual(decision['state'],'single')
+        self.assertEqual(decision['line']['points'],[[0,150],[45,150],[55,650],[100,700]])
+        self.assertEqual(decision['until'],'2026-01-08T09:00:00.000000+00:00')
+        # 中间净空缩短到 5 米：横移超限，不能签发
+        decision,_ = self.direction('丙向',13,13)
+        self.assertEqual((decision['state'],decision['reasons']),('closed',['NO_CENTERLINE']))
+        # 最新证据没给净空位置：不能借用较早位置，也不能用标量宽度猜
+        decision,_ = self.direction('戊向',17,17)
+        self.assertEqual(decision['state'],'closed')
+        self.assertIn('NO_CENTERLINE',decision['reasons'])
+        # 同刻净空位置相互矛盾：不能拼成更宽的带
+        decision,_ = self.direction('戊向',21,21)
+        self.assertEqual(decision['state'],'closed')
+        self.assertIn('CONFLICTING_EVIDENCE',decision['reasons'])
+        # 首发：贴近约定路缘的可行走廊中取有余量的线，横向 150 厘米直行
+        issued,_ = self.direction('丁向',15,15)
+        self.assertEqual(issued['state'],'single')
+        self.assertEqual(issued['line']['points'],[[0,150],[100,150]])
+        commitment = 'centerline-20/丁向'
+        # 巡测只剩 [0,300]：原线仍可走，承诺照常维持
+        maintained,_ = self.direction('丁向',17,17)
+        self.assertEqual(maintained['state'],'single')
+        self.assertEqual(maintained['commitment'],commitment)
+        self.assertEqual(maintained['until'],'2026-01-08T09:00:00.000000+00:00')
+        # 巡测只剩 [500,900]：即使仍有可行线，原 150 厘米承诺必须撤回并指出区间
+        reviewed = next(d for d in rows[23]['decisions'] if d['direction']=='丁向')
+        self.assertEqual(reviewed['state'],'closed')
+        self.assertEqual(reviewed['withdrawal']['commitment'],commitment)
+        self.assertEqual(reviewed['withdrawal']['line']['points'],[[0,150],[100,150]])
+        self.assertEqual(reviewed['withdrawal']['spans'],[{'start':0,'end':100}])
+        # 双带恢复但旧承诺已撤：不到原截止时间也必须明确申请新承诺
+        quiet,_ = self.direction('丁向',21,21)
+        self.assertEqual(quiet['state'],'closed')
+        self.assertIn('NO_ACTIVE_COMMITMENT',quiet['reasons'])
+        reissued,history = self.direction('丁向',22,22)
+        self.assertEqual(reissued['state'],'single')
+        self.assertEqual(reissued['line']['points'],[[0,150],[100,150]])
+        # 撤回留痕：原承诺与复核记录都在，再签是全新承诺而非维持旧线
+        records = {d['id']:d for d in history['decision']}
+        self.assertEqual(records[commitment]['withdrawn_at'],'2026-01-08T08:19:00.000000+00:00')
+        self.assertEqual(records[commitment]['withdrawn_by'],'centerline-24')
+        self.assertEqual(records[commitment]['unmaintainable'],[{'start':0,'end':100}])
+        self.assertEqual(records['centerline-24/丁向']['withdrawal']['commitment'],commitment)
+        self.assertEqual(records['centerline-27/丁向']['state'],'single')
+        self.assertIsNone(records['centerline-27/丁向']['commitment'])
+        self.assertEqual(records['centerline-27/丁向']['until'],'2026-01-08T09:30:00.000000+00:00')
+        # 按复核前的业务时点和知晓截止回看，仍是原线
+        lookback,_ = self.direction('丁向',15,15)
+        self.assertEqual(lookback['state'],'single')
+        self.assertEqual(lookback['line']['points'],[[0,150],[100,150]])
+        # 有效回执生成的道路证据带上净空位置
+        _,history = self.direction('甲向',5,5)
+        bands = {e['id']:e.get('bands') for e in history['evidence']}
+        self.assertEqual(bands['centerline-6'],[[0,300]])
+        self.assertEqual(bands['centerline-7'],[[500,900]])
+        # 错带回执整笔退回：不扣班次分钟、不改刀耗、不留证据
+        self.assertEqual(self.call('show','blade','除雪刀')['data']['wear'],30)
+        self.assertEqual(self.call('show','shift','清雪班')['data']['consumed'],3)
+        evidence = self.direction('丁向',22,22)[1]['evidence']
+        self.assertEqual([e['source'] for e in evidence],['observation']*4)
+        # 原命令重交拿回原回执
+        self.assertEqual(rows[37],rows[19])
+        self.assertEqual(self.row(self.entries('centerline')[19]),rows[19])
+        # verify 复算新旧道路裁决
+        audit = self.call('verify')
+        self.assertEqual(audit['errors'],[])
+        self.assertEqual(len(audit['decisions']),10)
+        self.assertTrue(all(d['matches'] for d in audit['decisions']))
+
     def test_invalid_input_and_missing_evidence(self):
         self.call('road','configure',body={},error='INVALID')
         self.load('late-ice',2)

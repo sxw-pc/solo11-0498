@@ -49,7 +49,7 @@ def shift_close(s, p):
     require(shift['status'] in {'open', 'ready'}, '班次已关闭', 'STATE_CONFLICT')
     v = s.get('vehicle', shift['vehicle'])
     require(not any(o['shift'] == shift['id'] for o in orders(s, v['id'])) and not pending(s, v['id']), '仍有未交接事项', 'STATE_CONFLICT')
-    require(not any(d.get('responsibility') == shift['id'] and d['state'] == 'single' and not d.get('commitment') and d['at'] <= s.at < d['until']
+    require(not any(d.get('responsibility') == shift['id'] and road.commitment_live(d, s.at)
                     for d in s.all('decision')), '仍有有效通行承诺', 'STATE_CONFLICT')
     s.put('shift', shift['id'], dict(shift, status='closed', closed_at=s.at))
     if v['shift'] == shift['id']:
@@ -203,6 +203,9 @@ def receipt(s, p):
             (not grams or item['spread_needed'] and spread != 'not_done'), '实耗与作业种类不符')
     require(clear not in {'success','partial'} or passes > 0, '清雪成果需要实际遍数')
     require(spread not in {'success','partial'} or grams > 0, '撒布成果需要实耗')
+    if p.get('bands') is not None:
+        require(clear in {'success', 'partial'}, '净空带需要清雪成果')
+        road.clearance_bands(p['bands'], geometry, p['width'])
     old = s.get('receipt', p['supersedes']) if p.get('supersedes') else None
     if old:
         require(old['order'] == order['id'] and old['item'] == item['item'] and
@@ -253,7 +256,7 @@ def receipt(s, p):
     basis = [key]
     if clear in {'success','partial'}:
         e = road.evidence(s, key, dict(span, width=p['width'], snow=p['snow'], ice=p['ice'], sample_at=end,
-                                     supersedes=old.get('evidence') if old else None), 'work', receipt_rule)
+                                     supersedes=old.get('evidence') if old else None, bands=p.get('bands')), 'work', receipt_rule)
         entry = s.put('receipt', key, dict(entry, evidence=e['id']))
         if clear == 'success' and receipt_rule and road.compliant(e, receipt_rule):
             s.create('acceptance', key, dict(evidence=e['id'], rule=receipt_rule['id'], receipt=key))

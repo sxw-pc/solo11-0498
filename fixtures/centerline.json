@@ -1,0 +1,613 @@
+[
+  {
+    "op": "road configure",
+    "input": {
+      "command_id": "centerline-1",
+      "actor": "调度员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "direction": "甲向",
+      "directions": [
+        {"direction": "甲向", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "甲反", "group": "共用甲", "max_shift": 50},
+        {"direction": "甲反", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "甲向", "group": "共用甲"},
+        {"direction": "乙向", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "乙反", "group": "共用乙", "max_shift": 50},
+        {"direction": "乙反", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "乙向", "group": "共用乙"},
+        {"direction": "丙向", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "丙反", "group": "共用丙", "max_shift": 50},
+        {"direction": "丙反", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "丙向", "group": "共用丙"},
+        {"direction": "丁向", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "丁反", "group": "共用丁", "max_shift": 50},
+        {"direction": "丁反", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "丁向", "group": "共用丁"},
+        {"direction": "戊向", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "戊反", "group": "共用戊", "max_shift": 50},
+        {"direction": "戊反", "length": 100, "physical_width": 1000, "single_width": 200, "normal_width": 950, "max_snow": 2, "evidence_minutes": 120, "retest_minutes": 30, "allowed_materials": ["盐水"], "valid_from": "2026-01-08T08:00:00Z", "pair": "戊向", "group": "共用戊"}
+      ]
+    },
+    "code": "RULE_PUBLISHED"
+  },
+  {
+    "op": "work vehicle",
+    "input": {
+      "command_id": "centerline-2",
+      "actor": "调度员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "vehicle": "除雪车",
+      "capacity": 2000
+    }
+  },
+  {
+    "op": "work blade",
+    "input": {
+      "command_id": "centerline-3",
+      "actor": "调度员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 1,
+      "vehicle": "除雪车",
+      "blade": "除雪刀",
+      "rated": 400,
+      "wear_per_pass": 10
+    }
+  },
+  {
+    "op": "work shift-open",
+    "input": {
+      "command_id": "centerline-4",
+      "actor": "调度员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "shift": "清雪班",
+      "vehicle": "除雪车",
+      "crew": "清雪员",
+      "end_at": "2026-01-08T10:00:00Z",
+      "budget": 120
+    }
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "centerline-5",
+      "actor": "调度员",
+      "at": "2026-01-08T08:01:00Z",
+      "received_at": "2026-01-08T08:01:00Z",
+      "expected_version": 0,
+      "vehicle": "除雪车",
+      "shift": "清雪班",
+      "order": "清雪甲",
+      "items": [
+        {"direction": "甲向", "start": 0, "end": 50, "minutes": 10, "passes": 1, "target_width": 300}
+      ]
+    }
+  },
+  {
+    "op": "work receipt",
+    "input": {
+      "command_id": "centerline-6",
+      "actor": "调度员",
+      "at": "2026-01-08T08:03:00Z",
+      "received_at": "2026-01-08T08:03:00Z",
+      "expected_version": 1,
+      "order": "清雪甲",
+      "item": "清雪甲/1",
+      "start": 0,
+      "end": 50,
+      "start_at": "2026-01-08T08:01:00Z",
+      "end_at": "2026-01-08T08:02:00Z",
+      "minutes": 1,
+      "clear": "success",
+      "passes": 1,
+      "width": 300,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300]]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-7",
+      "actor": "调度员",
+      "at": "2026-01-08T08:04:00Z",
+      "received_at": "2026-01-08T08:04:00Z",
+      "expected_version": 1,
+      "direction": "甲向",
+      "start": 50,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[500, 900]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-8",
+      "actor": "调度员",
+      "at": "2026-01-08T08:05:00Z",
+      "received_at": "2026-01-08T08:05:00Z",
+      "expected_version": 1,
+      "direction": "甲向",
+      "until_at": "2026-01-08T09:00:00Z"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "centerline-9",
+      "actor": "调度员",
+      "at": "2026-01-08T08:06:00Z",
+      "received_at": "2026-01-08T08:06:00Z",
+      "expected_version": 0,
+      "vehicle": "除雪车",
+      "shift": "清雪班",
+      "order": "清雪乙",
+      "items": [
+        {"direction": "乙向", "start": 0, "end": 45, "minutes": 10, "passes": 1, "target_width": 300}
+      ]
+    }
+  },
+  {
+    "op": "work receipt",
+    "input": {
+      "command_id": "centerline-10",
+      "actor": "调度员",
+      "at": "2026-01-08T08:08:00Z",
+      "received_at": "2026-01-08T08:08:00Z",
+      "expected_version": 1,
+      "order": "清雪乙",
+      "item": "清雪乙/1",
+      "start": 0,
+      "end": 45,
+      "start_at": "2026-01-08T08:06:00Z",
+      "end_at": "2026-01-08T08:07:00Z",
+      "minutes": 1,
+      "clear": "success",
+      "passes": 1,
+      "width": 300,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300]]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-11",
+      "actor": "调度员",
+      "at": "2026-01-08T08:08:00Z",
+      "received_at": "2026-01-08T08:08:00Z",
+      "expected_version": 1,
+      "direction": "乙向",
+      "start": 45,
+      "end": 55,
+      "width": 900,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 900]]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-12",
+      "actor": "调度员",
+      "at": "2026-01-08T08:08:00Z",
+      "received_at": "2026-01-08T08:08:00Z",
+      "expected_version": 1,
+      "direction": "乙向",
+      "start": 55,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[500, 900]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-13",
+      "actor": "调度员",
+      "at": "2026-01-08T08:09:00Z",
+      "received_at": "2026-01-08T08:09:00Z",
+      "expected_version": 1,
+      "direction": "乙向",
+      "until_at": "2026-01-08T09:00:00Z"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "centerline-14",
+      "actor": "调度员",
+      "at": "2026-01-08T08:10:00Z",
+      "received_at": "2026-01-08T08:10:00Z",
+      "expected_version": 0,
+      "vehicle": "除雪车",
+      "shift": "清雪班",
+      "order": "清雪丙",
+      "items": [
+        {"direction": "丙向", "start": 0, "end": 47, "minutes": 10, "passes": 1, "target_width": 300}
+      ]
+    }
+  },
+  {
+    "op": "work receipt",
+    "input": {
+      "command_id": "centerline-15",
+      "actor": "调度员",
+      "at": "2026-01-08T08:12:00Z",
+      "received_at": "2026-01-08T08:12:00Z",
+      "expected_version": 1,
+      "order": "清雪丙",
+      "item": "清雪丙/1",
+      "start": 0,
+      "end": 47,
+      "start_at": "2026-01-08T08:10:00Z",
+      "end_at": "2026-01-08T08:11:00Z",
+      "minutes": 1,
+      "clear": "success",
+      "passes": 1,
+      "width": 300,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300]]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-16",
+      "actor": "调度员",
+      "at": "2026-01-08T08:12:00Z",
+      "received_at": "2026-01-08T08:12:00Z",
+      "expected_version": 1,
+      "direction": "丙向",
+      "start": 47,
+      "end": 52,
+      "width": 900,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 900]]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-17",
+      "actor": "调度员",
+      "at": "2026-01-08T08:12:00Z",
+      "received_at": "2026-01-08T08:12:00Z",
+      "expected_version": 1,
+      "direction": "丙向",
+      "start": 52,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[500, 900]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-18",
+      "actor": "调度员",
+      "at": "2026-01-08T08:13:00Z",
+      "received_at": "2026-01-08T08:13:00Z",
+      "expected_version": 1,
+      "direction": "丙向",
+      "until_at": "2026-01-08T09:00:00Z"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-19",
+      "actor": "调度员",
+      "at": "2026-01-08T08:14:00Z",
+      "received_at": "2026-01-08T08:14:00Z",
+      "expected_version": 1,
+      "direction": "丁向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300], [500, 900]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-20",
+      "actor": "调度员",
+      "at": "2026-01-08T08:15:00Z",
+      "received_at": "2026-01-08T08:15:00Z",
+      "expected_version": 1,
+      "direction": "丁向",
+      "until_at": "2026-01-08T09:00:00Z"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-21",
+      "actor": "调度员",
+      "at": "2026-01-08T08:16:00Z",
+      "received_at": "2026-01-08T08:16:00Z",
+      "expected_version": 2,
+      "direction": "丁向",
+      "start": 0,
+      "end": 100,
+      "width": 300,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-22",
+      "actor": "调度员",
+      "at": "2026-01-08T08:17:00Z",
+      "received_at": "2026-01-08T08:17:00Z",
+      "expected_version": 2,
+      "direction": "丁向"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-23",
+      "actor": "调度员",
+      "at": "2026-01-08T08:18:00Z",
+      "received_at": "2026-01-08T08:18:00Z",
+      "expected_version": 3,
+      "direction": "丁向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[500, 900]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-24",
+      "actor": "调度员",
+      "at": "2026-01-08T08:19:00Z",
+      "received_at": "2026-01-08T08:19:00Z",
+      "expected_version": 3,
+      "direction": "丁向"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-25",
+      "actor": "调度员",
+      "at": "2026-01-08T08:20:00Z",
+      "received_at": "2026-01-08T08:20:00Z",
+      "expected_version": 4,
+      "direction": "丁向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300], [500, 900]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-26",
+      "actor": "调度员",
+      "at": "2026-01-08T08:21:00Z",
+      "received_at": "2026-01-08T08:21:00Z",
+      "expected_version": 4,
+      "direction": "丁向"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-27",
+      "actor": "调度员",
+      "at": "2026-01-08T08:22:00Z",
+      "received_at": "2026-01-08T08:22:00Z",
+      "expected_version": 5,
+      "direction": "丁向",
+      "until_at": "2026-01-08T09:30:00Z"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "centerline-28",
+      "actor": "调度员",
+      "at": "2026-01-08T08:23:00Z",
+      "received_at": "2026-01-08T08:23:00Z",
+      "expected_version": 0,
+      "vehicle": "除雪车",
+      "shift": "清雪班",
+      "order": "清雪误",
+      "items": [
+        {"direction": "丁向", "start": 0, "end": 100, "minutes": 10, "passes": 1, "target_width": 300}
+      ]
+    }
+  },
+  {
+    "op": "work receipt",
+    "input": {
+      "command_id": "centerline-29",
+      "actor": "调度员",
+      "at": "2026-01-08T08:25:00Z",
+      "received_at": "2026-01-08T08:25:00Z",
+      "expected_version": 1,
+      "order": "清雪误",
+      "item": "清雪误/1",
+      "start": 0,
+      "end": 100,
+      "start_at": "2026-01-08T08:23:00Z",
+      "end_at": "2026-01-08T08:24:00Z",
+      "minutes": 1,
+      "clear": "success",
+      "passes": 1,
+      "width": 300,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 200]]
+    },
+    "error": "INVALID"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-30",
+      "actor": "调度员",
+      "at": "2026-01-08T08:26:00Z",
+      "received_at": "2026-01-08T08:26:00Z",
+      "expected_version": 6,
+      "direction": "丁向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300], [950, 1050]]
+    },
+    "error": "INVALID"
+  },
+  {
+    "op": "work cancel",
+    "input": {
+      "command_id": "centerline-31",
+      "actor": "调度员",
+      "at": "2026-01-08T08:26:00Z",
+      "received_at": "2026-01-08T08:26:00Z",
+      "expected_version": 1,
+      "order": "清雪误"
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-32",
+      "actor": "调度员",
+      "at": "2026-01-08T08:14:00Z",
+      "received_at": "2026-01-08T08:14:00Z",
+      "expected_version": 1,
+      "direction": "戊向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300], [500, 900]]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-33",
+      "actor": "调度员",
+      "at": "2026-01-08T08:16:00Z",
+      "received_at": "2026-01-08T08:16:00Z",
+      "expected_version": 1,
+      "direction": "戊向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-34",
+      "actor": "调度员",
+      "at": "2026-01-08T08:17:00Z",
+      "received_at": "2026-01-08T08:17:00Z",
+      "expected_version": 1,
+      "direction": "戊向",
+      "until_at": "2026-01-08T09:00:00Z"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-35",
+      "actor": "调度员",
+      "at": "2026-01-08T08:20:00Z",
+      "received_at": "2026-01-08T08:20:00Z",
+      "expected_version": 2,
+      "direction": "戊向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[0, 300], [500, 900]]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "centerline-36",
+      "actor": "调度员",
+      "at": "2026-01-08T08:20:00Z",
+      "received_at": "2026-01-08T08:20:00Z",
+      "expected_version": 2,
+      "direction": "戊向",
+      "start": 0,
+      "end": 100,
+      "width": 400,
+      "snow": 0,
+      "ice": false,
+      "bands": [[100, 500]]
+    }
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-37",
+      "actor": "调度员",
+      "at": "2026-01-08T08:21:00Z",
+      "received_at": "2026-01-08T08:21:00Z",
+      "expected_version": 2,
+      "direction": "戊向",
+      "until_at": "2026-01-08T09:00:00Z"
+    },
+    "code": "ASSESSED"
+  },
+  {
+    "op": "road assess",
+    "input": {
+      "command_id": "centerline-20",
+      "actor": "调度员",
+      "at": "2026-01-08T08:15:00Z",
+      "received_at": "2026-01-08T08:15:00Z",
+      "expected_version": 1,
+      "direction": "丁向",
+      "until_at": "2026-01-08T09:00:00Z"
+    },
+    "code": "ASSESSED"
+  }
+]

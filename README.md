@@ -18,6 +18,7 @@ python3 -B -m unittest
 | `fixtures/refit.json` | 合格复检、材料禁用拒绝、不合格冻结、已撒区间复查、待撒路线换料恢复、隔离退料复验 |
 | `fixtures/handover.json` | 连续路线、同一回执重送、余量争议拒绝、双签接续、原通行承诺截止 |
 | `fixtures/late-ice.json` | 规则交界与重叠拒绝、迟到旧雪、验收异议封闭、局部复作恢复 |
+| `fixtures/centerline.json` | 横移受限中心线签发与过渡线、相接净空拒签、错带回执整笔退回、承诺维持与撤回留痕、撤后明确再签 |
 
 ## 写入协议与单位
 
@@ -33,12 +34,14 @@ python3 -B -m unittest
 
 | 命令 | 字段 |
 | --- | --- |
-| `road configure` | `direction, length, physical_width, single_width, normal_width, max_snow, evidence_minutes, allowed_materials, valid_from`。可选 `valid_until, retest_minutes, next, pair, group, service, priority`。主实体为方向。 |
-| `road observe` | `direction, start, end, width, snow, ice`。可选 `observation, sample_at, acceptance, supersedes`。主实体为方向。 |
+| `road configure` | `direction, length, physical_width, single_width, normal_width, max_snow, evidence_minutes, allowed_materials, valid_from`。可选 `valid_until, retest_minutes, next, pair, group, service, priority, max_shift`。主实体为方向。 |
+| `road observe` | `direction, start, end, width, snow, ice`。可选 `observation, sample_at, acceptance, supersedes, bands`。主实体为方向。 |
 | `road assess` | `direction`。可选 `effective_at, until_at, shift`，分别指定核验时点、单向承诺请求截止、承诺责任班次。主实体为方向。 |
 | `road inspect` | `review, evidence`。主实体为复查单。 |
 
 证据按区间分段，优先比较采样时点。同一时点不同测量值阻断重叠部分，材料风险阻断至现场闭单。验收引用在原规则复测窗内生成异议与复作业。单向承诺截止由请求、规则和证据的最早失效点决定。
+
+`max_shift` 为每前进一米允许横移的厘米数。配置该上限的方向进入共享路面单向裁决时，须存在一条中心线：每个证据分区内为一段直线，整段 `single_width` 车宽落在该分区同一条净空带内（可刚好贴边），相邻分区交界接到同一横向位置，且每段横移不超过该段长度允许的量；无可行线时该方向不参与单向排序。未配置的方向和旧库按原有规则办理。`bands` 为该方向横向坐标（路缘为零点、厘米计）的净空带列表，每条带贯通本段，端点不得超出实体路宽，重叠或相接的带合并后最宽连续带须与 `width` 相符。最新证据未给净空位置时不借用较早位置、不按标量宽度猜测；同刻位置相互矛盾时不拼成更宽的带。承诺复核时原线不能维持即撤回并留痕，不给原通知换线；重新放行须明确申请新承诺。
 
 ### 材料命令输入
 
@@ -64,7 +67,7 @@ python3 -B -m unittest
 | `work shift-open` | `shift, vehicle, crew, end_at, budget`，可选 `start_at`。主实体为班次。 |
 | `work shift-close` | `shift`。主实体为班次。 |
 | `work dispatch` | `order, vehicle, shift, items`。每项 `direction, start, end, minutes`。清雪加 `passes, target_width`，撒布加 `grams, batch`，可选 `item, rework`。主实体为派工。 |
-| `work receipt` | `order, item, start, end, start_at, end_at, minutes`。清雪加 `clear, passes, width, snow, ice`，撒布加 `spread, grams, batch`。可选 `receipt, supersedes`。主实体为派工。 |
+| `work receipt` | `order, item, start, end, start_at, end_at, minutes`。清雪加 `clear, passes, width, snow, ice`，可附 `bands` 净空带，撒布加 `spread, grams, batch`。可选 `receipt, supersedes`。主实体为派工。 |
 | `work reconcile` | `reconciliation, proof, confirmed_by, verified_before_use`。主实体为对账单。 |
 | `work pause` | `order, field_clear`，确认值 `true`。主实体为派工。 |
 | `work blade-change` | `vehicle, blade, field_clear`，确认值 `true`。主实体为车辆。 |

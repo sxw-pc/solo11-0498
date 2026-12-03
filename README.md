@@ -34,11 +34,18 @@ python3 -B -m unittest
 | 命令 | 字段 |
 | --- | --- |
 | `road configure` | `direction, length, physical_width, single_width, normal_width, max_snow, evidence_minutes, allowed_materials, valid_from`。可选 `valid_until, retest_minutes, next, pair, group, service, priority`。主实体为方向。 |
+| `road split` | `direction, cut, left, right`。主实体为原方向。把无配对、无共享组、无接入接出的独立方向从 `cut` 米处一次拆成两个新方向，业务时刻即新旧交界。 |
 | `road observe` | `direction, start, end, width, snow, ice`。可选 `observation, sample_at, acceptance, supersedes`。主实体为方向。 |
 | `road assess` | `direction`。可选 `effective_at, until_at, shift`，分别指定核验时点、单向承诺请求截止、承诺责任班次。主实体为方向。 |
-| `road inspect` | `review, evidence`。主实体为复查单。 |
+| `road inspect` | `review, evidence`。主实体为复查单。证据只覆盖复查单一部分时按实际覆盖分段签收（`REVIEW_PART_SIGNED`），全部风险路面签完才闭单。 |
 
 证据按区间分段，优先比较采样时点。同一时点不同测量值阻断重叠部分，材料风险阻断至现场闭单。验收引用在原规则复测窗内生成异议与复作业。单向承诺截止由请求、规则和证据的最早失效点决定。
+
+### 拆段登记与坐标沿用
+
+`road split` 以登记的业务时刻为交界：原方向规则在该时刻收口，两个新方向各持一条从交界生效、参数沿用原规则的新规则，里程分别为 `[0,cut)` 与 `[0,length-cut)`。原方向实体、原派工、原回执和原凭证全部保留在原坐标，已派工不重发，原入口继续用于旧派工交账；拆段后对原方向的新派工因规则收口被 `NO_RULE` 拒绝。切点无效、新方向号已用、方向不独立或同一方向重复拆段时整笔退回，原方向仍可派工。
+
+新方向查询道路时，系统把同一原路面的旧证据、复查、异议按各自偏移换算到新段坐标并裁剪到本段范围，凭证号、采样时间、有效期保持不变；旧巡测只在它实际覆盖的部分继续可用。派工占用按原路面坐标比较，因此新段上的作业会与跨切点的旧派工在重叠处冲突。`road inspect` 的分段签收以原路面坐标记录每次签收覆盖的风险路面；材料冻结产生的复查只接受冻结之后采集的证据，拆段前巡测不能签掉该复查。可用 `show split 命令号` 查询拆段登记，按 `--known-seq` 查拆段前的知晓序号时看不到拆段及其后的补报。
 
 ### 材料命令输入
 
@@ -91,7 +98,7 @@ python3 -B -m winterroads --db /tmp/雪后台账.sqlite show direction 冷路 \
   --effective-at 2026-01-08T08:05:00Z --known-at 2026-01-08T08:09:00Z
 ```
 
-`show` 支持 `direction, batch, tank, vehicle, blade, shift, order, review, rework, handover, receipt, reconcile`。道路查询输出规则、采样覆盖、历史验收、复查和承诺。`verify` 从追加版本复算实体，从位置流水复算实物，从原回执和规则复算空间覆盖与通行决定，输出位置、克数、盐量、义务、待对账和差异。测试通过公开命令使用临时库，覆盖关闭重开、并发争抢、重放异文、对账和更正、故障回滚、规则切换及迟到证据。
+`show` 支持 `direction, batch, tank, vehicle, blade, shift, order, review, rework, handover, receipt, reconcile, split`。道路查询输出规则、采样覆盖、历史验收、复查和承诺（子方向会把同原路面的旧记录换算到本段坐标）。`verify` 从追加版本复算实体，从位置流水复算实物，从原回执和规则复算空间覆盖与通行决定，输出位置、克数、盐量、义务、待对账和差异。测试通过公开命令使用临时库，覆盖关闭重开、并发争抢、重放异文、对账和更正、故障回滚、规则切换、迟到证据及拆段交接与分段签收。
 
 记录封闭、质检不合格、隔离退料及待对账均属于已提交的业务结果，退出码 `0`。`verify` 出现差异时退出码 `1`。命令拒绝退出码 `2`。
 

@@ -1,6 +1,106 @@
 from .store import covers, identity, integer, overlap, plus, require
 
 
+def split(s, p):
+    parent_id = identity(p['direction'])
+    parent = s.get('direction', parent_id)
+    require(not parent.get('split_from') and not parent.get('split_into'), '该方向已是拆段产物或办理过拆段', 'STATE_CONFLICT')
+    require(not parent['pair'] and not parent['group'] and not parent['next'], '首版仅受理独立方向拆段', 'STATE_CONFLICT')
+    for other in s.all('direction'):
+        require(parent_id not in other['next'] and other['pair'] != parent_id, '存在其他方向接入或接出', 'DISCONNECTED')
+    cut = integer(p['cut'], 1)
+    require(0 < cut < parent['length'], '切点超出原方向里程', 'INVALID')
+    left_id, right_id = identity(p['left']), identity(p['right'])
+    require(len({parent_id, left_id, right_id}) == 3, '新方向号无效或重复', 'CONFLICT')
+    for new_id in (left_id, right_id):
+        require(s.get('direction', new_id, True) is None, f'新方向号已使用 {new_id}', 'CONFLICT')
+    active = rule_at(s, parent_id, s.at)
+    require(active, '原方向在拆段时点没有有效规则', 'NO_RULE')
+    s.put('rule', active['id'], dict(active, valid_until=s.at))
+    children = []
+    for new_id, length, offset in ((left_id, cut, 0), (right_id, parent['length'] - cut, cut)):
+        geometry = dict(length=length, physical_width=parent['physical_width'], pair=None, group=None, next=[])
+        rule = dict(geometry, direction=new_id, valid_from=s.at, valid_until=active['valid_until'],
+                    single_width=active['single_width'], normal_width=active['normal_width'],
+                    allowed_materials=active['allowed_materials'], max_snow=active['max_snow'],
+                    evidence_minutes=active['evidence_minutes'], retest_minutes=active['retest_minutes'],
+                    service=active['service'], priority=active['priority'])
+        s.create('rule', f'{new_id}@{s.at}', rule)
+        s.create('direction', new_id, dict(geometry, latest_rule=f'{new_id}@{s.at}',
+                 split_from=parent_id, offset=offset, split_at=s.at))
+        children.append(dict(direction=new_id, length=length, offset=offset, rule=f'{new_id}@{s.at}'))
+    s.put('direction', parent_id, dict(parent, split_into=[left_id, right_id], split_at=s.at, split_cut=cut))
+    record = dict(direction=parent_id, cut=cut, left=left_id, right=right_id, at=s.at,
+                  lengths=[cut, parent['length'] - cut], rule=active['id'], children=children)
+    s.create('split', p['command_id'], record)
+    return {'code': 'DIRECTION_SPLIT', 'split': record, 'basis': [c['rule'] for c in children]}
+
+
+def origin(s, direction_id, known=None, cutoff=None):
+    road = next((d for d in s.all('direction', known, cutoff) if d['id'] == direction_id), None)
+    require(road is not None, f'找不到方向 {direction_id}', 'NOT_FOUND')
+    return (road['split_from'], road['offset']) if road.get('split_from') else (road['id'], 0)
+
+
+def to_origin(s, span, known=None, cutoff=None):
+    root, offset = origin(s, span['direction'], known, cutoff)
+    return dict(span, direction=root, start=span['start'] + offset, end=span['end'] + offset)
+
+
+def _subtract(span, hole):
+    if hole['end'] <= span['start'] or hole['start'] >= span['end']:
+        return [span]
+    return [piece for piece in (dict(start=span['start'], end=min(span['end'], hole['start'])),
+                                dict(start=max(span['start'], hole['end']), end=span['end']))
+            if piece['start'] < piece['end']]
+
+
+def open_parts(review):
+    if review.get('closed_at') is not None:
+        return []
+    remaining = [dict(start=review['start'], end=review['end'])]
+    for part in review.get('parts', []):
+        remaining = [piece for span in remaining for piece in _subtract(span, part)]
+    return [span for span in remaining if span['start'] < span['end']]
+
+
+def view_rows(s, target_id, kind, known=None, cutoff=None):
+    directions = {d['id']: d for d in s.all('direction', known, cutoff)}
+    target = directions.get(target_id)
+    if target is None:
+        return []
+    t_root, t_offset = (target['split_from'], target['offset']) if target.get('split_from') else (target['id'], 0)
+
+    def frame(row_id):
+        road = directions.get(row_id)
+        if road is None:
+            return None
+        return (road['split_from'], road['offset']) if road.get('split_from') else (road['id'], 0)
+
+    mapped_rows = []
+    for row in s.all(kind, known, cutoff):
+        if 'direction' not in row:
+            continue
+        source = frame(row['direction'])
+        if source is None or source[0] != t_root:
+            continue
+        shift = source[1] - t_offset
+        mapped = dict(row, direction=target_id, start=row['start'] + shift, end=row['end'] + shift)
+        start, end = max(mapped['start'], 0), min(mapped['end'], target['length'])
+        if start >= end:
+            continue
+        mapped['start'], mapped['end'] = start, end
+        if mapped.get('parts'):
+            parts = []
+            for part in mapped['parts']:
+                a, b = max(part['start'] + shift, 0), min(part['end'] + shift, target['length'])
+                if a < b:
+                    parts.append(dict(part, start=a, end=b, direction=target_id))
+            mapped['parts'] = parts
+        mapped_rows.append(mapped)
+    return mapped_rows
+
+
 def configure(s, p):
     entries = p.get('directions', [p])
     ids = {identity(e['direction']) for e in entries}
@@ -126,10 +226,32 @@ def inspect(s, p):
     review = s.get('review', p['review'])
     require(review['closed_at'] is None, '复查单已关闭', 'STATE_CONFLICT')
     e = s.get('evidence', p['evidence'])
-    require(e['direction'] == review['direction'] and covers(e, review) and
-            review['sample_after'] < e['sample_at'] <= s.at, '现场证据须晚于风险并覆盖全区间')
-    s.put('review', review['id'], dict(review, closed_at=s.at, inspection=e['id']))
-    return {'code': 'REVIEW_CLOSED', 'basis': [e['id']]}
+    root_review, _ = origin(s, review['direction'])
+    root_evidence, _ = origin(s, e['direction'])
+    require(root_review == root_evidence, '现场证据与复查单不在同一道路', 'INVALID')
+    native = to_origin(s, e)
+    require(native['sample_at'] <= s.at and review['sample_after'] < native['sample_at'],
+            '现场证据须晚于风险采样时点', 'INVALID')
+    if review['reason'] == 'material':
+        require(native['sample_at'] > review['opened_at'],
+                '材料复查须使用冻结之后采集的现场证据', 'INVALID')
+    pending = open_parts(review)
+    signed = []
+    for part in pending:
+        a, b = max(native['start'], part['start']), min(native['end'], part['end'])
+        if a < b:
+            signed.append(dict(start=a, end=b))
+    require(signed, '现场证据未覆盖任何尚未签收的风险路面', 'INVALID')
+    parts = review.get('parts', []) + [dict(start=span['start'], end=span['end'], evidence=e['id'], at=s.at)
+                                       for span in signed]
+    parts.sort(key=lambda part: (part['start'], part['end'], part['at']))
+    update = dict(review, parts=parts)
+    remaining = open_parts(dict(review, parts=parts))
+    if not remaining:
+        update.update(closed_at=s.at, inspection=e['id'])
+    s.put('review', review['id'], update)
+    return {'code': 'REVIEW_CLOSED' if not remaining else 'REVIEW_PART_SIGNED',
+            'signed': signed, 'remaining': remaining, 'basis': [e['id']]}
 
 
 def partitions(length, spans):
@@ -144,15 +266,15 @@ def conditions(s, direction, at, known=None, cutoff=None):
     if not rule:
         result['reasons'].append('NO_RULE')
         return result
-    def relevant(kind):
-        return [v for v in s.all(kind, known, cutoff) if v['direction'] == direction['id']]
-    all_evidence = {e['id']:e for e in relevant('evidence')}
+    all_evidence = {e['id']: e for e in view_rows(s, direction['id'], 'evidence', known, cutoff)}
     observations = [e for e in all_evidence.values() if e['sample_at'] <= at]
     replaced = {e['supersedes'] for e in observations if e['supersedes']}
     replaced.update(v['evidence'] for v in s.all('evidence_void', known, cutoff) if v['at'] <= at)
     observations = [e for e in observations if e['id'] not in replaced]
-    reviews = [r for r in relevant('review') if r['opened_at'] <= at and (not r['closed_at'] or at < r['closed_at'])]
-    objections = [r for r in relevant('objection') if r['opened_at'] <= at and r['acceptance'] not in replaced]
+    reviews = [r for r in view_rows(s, direction['id'], 'review', known, cutoff)
+               if r['opened_at'] <= at and (not r['closed_at'] or at < r['closed_at'])]
+    objections = [r for r in view_rows(s, direction['id'], 'objection', known, cutoff)
+                  if r['opened_at'] <= at and r['acceptance'] not in replaced]
     expires = [rule['valid_until']] if rule['valid_until'] else []
     for span in partitions(rule['length'], observations + reviews + objections):
         candidates = [e for e in observations if covers(e, span)]
@@ -176,7 +298,7 @@ def conditions(s, direction, at, known=None, cutoff=None):
                 reasons.append('SNOW')
             if span['width'] < rule['single_width']:
                 reasons.append('NARROW')
-        blocking = [r['id'] for r in reviews if overlap(r, span) and
+        blocking = [r['id'] for r in reviews if any(overlap(part, span) for part in open_parts(r)) and
                     (r['reason'] != 'conflict' or latest is None or latest <= r['opened_at'])]
         if blocking:
             reasons.append('REVIEW_OPEN')

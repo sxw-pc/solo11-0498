@@ -20,7 +20,8 @@ for group, entries in {
         ('configure',road.configure,'direction','direction','发布路面规则'),
         ('observe',road.observe,'direction','direction','录入现场观测'),
         ('assess',road.assess,'direction','direction','核验双方向通行'),
-        ('inspect',road.inspect,'review','review','关闭现场风险复查')],
+        ('split',road.split,'direction','direction','登记独立方向拆段'),
+        ('inspect',road.inspect,'review','review','关闭或分段签收现场风险复查')],
     'material': [
         ('tank',material.tank,'tank','tank','登记储位'),
         ('receive',material.receive,'batch','batch','接收原料'),
@@ -73,7 +74,7 @@ def parser():
     fixture = commands.add_parser('fixture', help='执行 UTF-8 JSON 命令序列')
     fixture.add_argument('input', metavar='文件')
     show = commands.add_parser('show', help='查询实体、证据、实物与责任')
-    show.add_argument('kind', choices=['direction','batch','tank','vehicle','blade','shift','order','review','rework','handover','receipt','reconcile'])
+    show.add_argument('kind', choices=['direction','batch','tank','vehicle','blade','shift','order','review','rework','handover','receipt','reconcile','split'])
     show.add_argument('id', metavar='标识')
     show.add_argument('--effective-at', help='业务有效时点')
     show.add_argument('--known-at', help='已知证据截止')

@@ -285,3 +285,109 @@ class CLI(unittest.TestCase):
         remaining = self.change('work resume',16,3,order='连续',new_order='补定剩余',replacements={'连续/2':{'minutes':9}})
         self.assertEqual([i['obligation'] for i in remaining['items']],['连续/2'])
         self.assertEqual(self.call('verify')['errors'],[])
+
+    def test_direction_split_keeps_old_dispatch_while_occupancy_uses_real_pavement(self):
+        rows = self.entries('split-handover')
+        by_id = {r['input']['command_id']: r for r in rows}
+        results = self.load('split-handover')
+        self.assertEqual([r['code'] for r in results],
+                         ['RULE_PUBLISHED','VEHICLE_REGISTERED','BLADE_REGISTERED','SHIFT_REGISTERED',
+                          'VEHICLE_REGISTERED','BLADE_REGISTERED','SHIFT_REGISTERED','OBSERVED','OBSERVED',
+                          'DISPATCHED','INVALID','CONFLICT','DIRECTION_SPLIT','STATE_CONFLICT','OCCUPIED',
+                          'DISPATCHED','RECEIPT_RECORDED','OBSERVED','RECEIPT_RECORDED'])
+        split = results[12]['split']
+        self.assertEqual((split['cut'], split['left'], split['right'], split['lengths']),
+                         (40, '左段', '右段', [40, 60]))
+        # 拆段前的时态查询仍见旧方向与原凭证，且看不到后来的拆段
+        before, history = self.direction('老路', 9, 9)
+        self.assertEqual(before['rule'], '老路@2026-01-08T08:00:00.000000+00:00')
+        self.assertEqual([e['id'] for e in history['evidence']], ['split-8', 'split-9'])
+        seq = self.call('show', 'split', 'split-11')['data']['seq']
+        earlier, _ = self.direction('老路', 9, 9, seq - 1)
+        self.assertEqual(earlier['rule'], '老路@2026-01-08T08:00:00.000000+00:00')
+        # 交界时刻旧规则收口，新规则生效
+        self.assertIsNone(self.direction('老路', 10, 10)[0]['rule'])
+        self.assertEqual(self.direction('左段', 10, 10)[0]['rule'], '左段@2026-01-08T08:10:00.000000+00:00')
+        # 旧巡测按实际覆盖部分映射，凭证号与采样时间照旧
+        left, left_hist = self.direction('左段', 16, 16)
+        mapped = {e['id']: (e['start'], e['end'], e['sample_at']) for e in left_hist['evidence']}
+        self.assertEqual(mapped['split-8'], (0, 30, '2026-01-08T08:01:00.000000+00:00'))
+        self.assertEqual(mapped['跨切清雪'], (30, 40, '2026-01-08T08:12:00.000000+00:00'))
+        right, right_hist = self.direction('右段', 18, 18)
+        mapped_right = {e['id']: (e['start'], e['end']) for e in right_hist['evidence']}
+        self.assertEqual(mapped_right['split-9'], (30, 60))
+        self.assertEqual(mapped_right['跨切清雪'], (0, 30))
+        # 成功回执一次结算：班次分钟只计一次；更正失败后刀耗按补正语义回退到零
+        self.assertEqual(self.call('show', 'shift', '白班')['data']['consumed'], 4)
+        self.assertEqual(self.call('show', 'blade', '一号刀')['data']['wear'], 0)
+        # 旧派工仍挂在原方向、原坐标，成功与更正共用同一作业项
+        order = self.call('show', 'order', '旧清雪')['data']
+        self.assertEqual((order['items'][0]['direction'], order['items'][0]['start'],
+                          order['items'][0]['end']), ('老路', 30, 70))
+        self.assertEqual(self.call('show', 'order', '旧清雪')['receipts'][0]['obligation'], '旧清雪/1')
+        # 仅到成功回执的独立库：刀耗与班次分钟各结算一次
+        partial_path = self.root / 'partial.json'
+        partial_path.write_text(json.dumps(self.entries('split-handover')[:17], ensure_ascii=False), encoding='utf-8')
+        fresh_path = self.root / 'fresh.sqlite'
+        fresh_cmd = [PYTHON, '-B', '-m', 'winterroads', '--db', str(fresh_path)]
+        subprocess.run(fresh_cmd + ['init'], capture_output=True)
+        subprocess.run(fresh_cmd + ['fixture', str(partial_path)], capture_output=True, text=True, cwd=ROOT)
+        shown = subprocess.run(fresh_cmd + ['show', 'blade', '一号刀'], capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(json.loads(shown.stdout)['data']['wear'], 20)
+        shown_shift = subprocess.run(fresh_cmd + ['show', 'shift', '白班'], capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(json.loads(shown_shift.stdout)['data']['consumed'], 4)
+        # 更正为失败后两段失去该回执提供的覆盖
+        self.assertEqual(self.direction('左段', 21, 21)[0]['state'], 'closed')
+        self.assertEqual([c['reasons'] for c in self.direction('左段', 21, 21)[0]['coverage'] if c['start'] == 30],
+                         [['INSUFFICIENT_EVIDENCE']])
+        right_after, _ = self.direction('右段', 21, 21)
+        self.assertEqual(right_after['state'], 'normal')
+        self.assertEqual(right_after['coverage'][0]['evidence'], ['split-15'])
+        # 原回执及更正关系仍可查询
+        receipt = self.call('show', 'receipt', '跨切清雪')['data']
+        self.assertEqual((receipt['clear'], receipt['superseded_by']), ('success', '失败更正'))
+        self.assertEqual(self.call('show', 'receipt', '失败更正')['data']['supersedes'], '跨切清雪')
+        audit = self.call('verify')
+        self.assertEqual(audit['errors'], [])
+        root = next(d for d in audit['direction_coverage'] if d['direction'] == '老路')
+        self.assertEqual(set(root['members']), {'老路', '左段', '右段'})
+        self.assertEqual((root['by_direction']['左段']['confirmed_m'],
+                          root['by_direction']['右段']['confirmed_m']), (0, 0))
+
+    def test_freeze_after_split_is_signed_segment_by_segment(self):
+        results = self.load('split-material')
+        codes = [r['code'] for r in results]
+        self.assertEqual(codes[17], 'INVALID')
+        self.assertEqual(codes[19], 'REVIEW_PART_SIGNED')
+        self.assertEqual(codes[20], 'INVALID')
+        self.assertEqual(codes[22], 'REVIEW_CLOSED')
+        review_id = '材料/问题料/旧撒凭证'
+        # 冻结前两段都通行
+        for d in ('料左', '料右'):
+            self.assertEqual(self.direction(d, 15, 15)[0]['state'], 'normal')
+        # 冻结挡住两段各自受影响的路面
+        left_frozen, _ = self.direction('料左', 21, 21)
+        right_frozen, _ = self.direction('料右', 21, 21)
+        self.assertEqual({tuple(c['reasons']) for c in left_frozen['coverage'] if c['start'] >= 30},
+                         {('REVIEW_OPEN',)})
+        self.assertEqual({tuple(c['reasons']) for c in right_frozen['coverage'] if c['end'] <= 30},
+                         {('REVIEW_OPEN',)})
+        self.assertEqual({r for c in left_frozen['coverage'] for r in c['reviews']}, {review_id})
+        self.assertEqual({r for c in right_frozen['coverage'] for r in c['reviews']}, {review_id})
+        # 拆段前巡测不能签掉冻结产生的复查
+        self.assertEqual(self.direction('料左', 21, 21)[0]['state'], 'closed')
+        # 左段分段签收后左段恢复、右段继续关闭
+        self.assertEqual(self.direction('料左', 27, 27)[0]['state'], 'normal')
+        self.assertEqual(self.direction('料右', 27, 27)[0]['state'], 'closed')
+        _, mid_history = self.direction('料左', 27, 27)
+        mid_review = next(r for r in mid_history['review'] if r['id'] == review_id)
+        self.assertIsNone(mid_review['closed_at'])
+        self.assertEqual([(p['start'], p['end'], p['evidence']) for p in mid_review['parts']],
+                         [(30, 40, 'mat-17')])
+        # 右段补证后整单关闭，两段恢复，原风险来源保留
+        self.assertEqual(self.direction('料右', 33, 33)[0]['state'], 'normal')
+        closed = self.call('show', 'review', review_id)['data']
+        self.assertEqual((closed['reason'], closed['source'], closed['inspection']),
+                         ('material', 'mat-15', 'mat-20'))
+        self.assertEqual(len(closed['parts']), 2)
+        self.assertEqual(self.call('verify')['errors'], [])

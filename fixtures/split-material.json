@@ -1,0 +1,365 @@
+[
+  {
+    "op": "road configure",
+    "input": {
+      "command_id": "mat-1",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "direction": "料路",
+      "length": 100,
+      "physical_width": 450,
+      "single_width": 200,
+      "normal_width": 300,
+      "max_snow": 2,
+      "evidence_minutes": 120,
+      "retest_minutes": 30,
+      "allowed_materials": [
+        "盐水"
+      ],
+      "valid_from": "2026-01-08T08:00:00Z"
+    }
+  },
+  {
+    "op": "material tank",
+    "input": {
+      "command_id": "mat-2",
+      "actor": "材料班",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "tank": "料罐",
+      "capacity": 10000
+    }
+  },
+  {
+    "op": "material receive",
+    "input": {
+      "command_id": "mat-3",
+      "actor": "材料班",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "batch": "原盐",
+      "grams": 2000,
+      "salt": 2000,
+      "category": "salt"
+    }
+  },
+  {
+    "op": "material receive",
+    "input": {
+      "command_id": "mat-4",
+      "actor": "材料班",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "batch": "原水",
+      "grams": 8000,
+      "salt": 0,
+      "category": "water"
+    }
+  },
+  {
+    "op": "material mix",
+    "input": {
+      "command_id": "mat-5",
+      "actor": "材料班",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "batch": "问题料",
+      "tank": "料罐",
+      "category": "盐水",
+      "loss": 1000,
+      "min_concentration": 1950,
+      "max_concentration": 2050,
+      "tolerance": 40,
+      "inputs": [
+        {
+          "batch": "原盐",
+          "grams": 2000
+        },
+        {
+          "batch": "原水",
+          "grams": 8000
+        }
+      ]
+    }
+  },
+  {
+    "op": "material qc",
+    "input": {
+      "command_id": "mat-6",
+      "actor": "材料班",
+      "at": "2026-01-08T08:01:00Z",
+      "received_at": "2026-01-08T08:01:00Z",
+      "expected_version": 1,
+      "batch": "问题料",
+      "concentration": 2000
+    },
+    "code": "QC_PASSED"
+  },
+  {
+    "op": "work vehicle",
+    "input": {
+      "command_id": "mat-7",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "vehicle": "料车",
+      "capacity": 4000
+    }
+  },
+  {
+    "op": "work shift-open",
+    "input": {
+      "command_id": "mat-8",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "shift": "料班",
+      "vehicle": "料车",
+      "crew": "料组员",
+      "end_at": "2026-01-08T10:00:00Z",
+      "budget": 60
+    }
+  },
+  {
+    "op": "material load",
+    "input": {
+      "command_id": "mat-9",
+      "actor": "材料班",
+      "at": "2026-01-08T08:02:00Z",
+      "received_at": "2026-01-08T08:02:00Z",
+      "expected_version": 2,
+      "batch": "问题料",
+      "tank": "料罐",
+      "vehicle": "料车",
+      "grams": 1000,
+      "directions": [
+        "料路"
+      ]
+    }
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "mat-10",
+      "actor": "值班员",
+      "at": "2026-01-08T08:03:00Z",
+      "received_at": "2026-01-08T08:03:00Z",
+      "expected_version": 0,
+      "order": "旧撒布",
+      "vehicle": "料车",
+      "shift": "料班",
+      "items": [
+        {
+          "direction": "料路",
+          "start": 30,
+          "end": 70,
+          "minutes": 10,
+          "grams": 400,
+          "batch": "问题料"
+        }
+      ]
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "mat-11",
+      "actor": "巡测员",
+      "at": "2026-01-08T08:03:00Z",
+      "received_at": "2026-01-08T08:03:00Z",
+      "expected_version": 1,
+      "direction": "料路",
+      "start": 0,
+      "end": 30,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "mat-12",
+      "actor": "巡测员",
+      "at": "2026-01-08T08:03:00Z",
+      "received_at": "2026-01-08T08:03:00Z",
+      "expected_version": 1,
+      "direction": "料路",
+      "start": 70,
+      "end": 100,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "work receipt",
+    "input": {
+      "command_id": "mat-13",
+      "actor": "料车组",
+      "at": "2026-01-08T08:05:00Z",
+      "received_at": "2026-01-08T08:05:00Z",
+      "expected_version": 1,
+      "order": "旧撒布",
+      "item": "旧撒布/1",
+      "start": 30,
+      "end": 70,
+      "start_at": "2026-01-08T08:04:00Z",
+      "end_at": "2026-01-08T08:05:00Z",
+      "minutes": 2,
+      "receipt": "旧撒凭证",
+      "spread": "success",
+      "grams": 400,
+      "batch": "问题料"
+    }
+  },
+  {
+    "op": "road split",
+    "input": {
+      "command_id": "mat-14",
+      "actor": "值班员",
+      "at": "2026-01-08T08:10:00Z",
+      "received_at": "2026-01-08T08:10:00Z",
+      "expected_version": 1,
+      "direction": "料路",
+      "cut": 40,
+      "left": "料左",
+      "right": "料右"
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "mat-14b",
+      "actor": "巡测员",
+      "at": "2026-01-08T08:12:00Z",
+      "received_at": "2026-01-08T08:12:00Z",
+      "expected_version": 1,
+      "direction": "料左",
+      "start": 0,
+      "end": 40,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "mat-14c",
+      "actor": "巡测员",
+      "at": "2026-01-08T08:12:00Z",
+      "received_at": "2026-01-08T08:12:00Z",
+      "expected_version": 1,
+      "direction": "料右",
+      "start": 0,
+      "end": 60,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "material freeze",
+    "input": {
+      "command_id": "mat-15",
+      "actor": "材料班",
+      "at": "2026-01-08T08:20:00Z",
+      "received_at": "2026-01-08T08:20:00Z",
+      "expected_version": 2,
+      "batch": "问题料"
+    }
+  },
+  {
+    "op": "road inspect",
+    "input": {
+      "command_id": "mat-16",
+      "actor": "岗亭",
+      "at": "2026-01-08T08:25:00Z",
+      "received_at": "2026-01-08T08:25:00Z",
+      "expected_version": 1,
+      "review": "材料/问题料/旧撒凭证",
+      "evidence": "mat-11"
+    },
+    "error": "INVALID"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "mat-17",
+      "actor": "岗亭取证员",
+      "at": "2026-01-08T08:26:00Z",
+      "received_at": "2026-01-08T08:26:00Z",
+      "expected_version": 1,
+      "direction": "料左",
+      "start": 30,
+      "end": 40,
+      "width": 320,
+      "snow": 0,
+      "ice": false,
+      "sample_at": "2026-01-08T08:24:00Z"
+    }
+  },
+  {
+    "op": "road inspect",
+    "input": {
+      "command_id": "mat-18",
+      "actor": "岗亭",
+      "at": "2026-01-08T08:27:00Z",
+      "received_at": "2026-01-08T08:27:00Z",
+      "expected_version": 1,
+      "review": "材料/问题料/旧撒凭证",
+      "evidence": "mat-17"
+    }
+  },
+  {
+    "op": "road inspect",
+    "input": {
+      "command_id": "mat-19",
+      "actor": "岗亭",
+      "at": "2026-01-08T08:28:00Z",
+      "received_at": "2026-01-08T08:28:00Z",
+      "expected_version": 2,
+      "review": "材料/问题料/旧撒凭证",
+      "evidence": "mat-17"
+    },
+    "error": "INVALID"
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "mat-20",
+      "actor": "岗亭取证员",
+      "at": "2026-01-08T08:31:00Z",
+      "received_at": "2026-01-08T08:31:00Z",
+      "expected_version": 1,
+      "direction": "料右",
+      "start": 0,
+      "end": 30,
+      "width": 320,
+      "snow": 0,
+      "ice": false,
+      "sample_at": "2026-01-08T08:29:00Z"
+    }
+  },
+  {
+    "op": "road inspect",
+    "input": {
+      "command_id": "mat-21",
+      "actor": "岗亭",
+      "at": "2026-01-08T08:32:00Z",
+      "received_at": "2026-01-08T08:32:00Z",
+      "expected_version": 2,
+      "review": "材料/问题料/旧撒凭证",
+      "evidence": "mat-20"
+    }
+  }
+]

@@ -25,8 +25,10 @@ def show(s, kind, key, at=None, known=None, cutoff=None):
         decisions = road.evaluate(s, key, at, known, cutoff)
         entity = next(d for d in s.all(kind, known, cutoff) if d['id'] == key)
         history = {}
-        for k in ('rule','evidence','review','objection','rework','decision'):
-            history[k] = [r for r in s.all(k, known, cutoff) if r['direction'] == key]
+        history['rule'] = [r for r in s.all('rule', known, cutoff) if r['direction'] == key]
+        history['decision'] = [r for r in s.all('decision', known, cutoff) if r['direction'] == key]
+        for k in ('evidence', 'review', 'objection', 'rework'):
+            history[k] = road.view_rows(s, key, k, known, cutoff)
         history['acceptance'] = [r for r in s.all('acceptance', known, cutoff)
                                  if r['evidence'] in {e['id'] for e in history['evidence']}]
         return dict(code='SHOWN', entity=key, version=entity['version'], effective_at=at, known_at=known, known_seq=cutoff,
@@ -145,17 +147,33 @@ def verify(s):
             metrics[tag] = dict(assigned_m=length, confirmed_m=length-remaining, remaining_m=remaining)
         services.append(metrics)
     direction_coverage = []
-    for d in s.all('direction'):
-        spans = [r for r in s.all('receipt') if r['direction'] == d['id'] and
+    roots = [d for d in s.all('direction') if not d.get('split_from')]
+    for root_d in roots:
+        members = [root_d['id']] + [d['id'] for d in s.all('direction') if d.get('split_from') == root_d['id']]
+        spans = [r for r in s.all('receipt') if r['direction'] in members and
                  r['clear'] == 'success' and not r.get('superseded_by')]
         merged = []
-        for r in sorted(spans, key=lambda r:(r['start'],r['end'])):
+        for r in sorted(spans, key=lambda r: (r['start'], r['end'])):
             if merged and r['start'] <= merged[-1]['end']:
-                merged[-1]['end'] = max(merged[-1]['end'],r['end'])
+                merged[-1]['end'] = max(merged[-1]['end'], r['end'])
             else:
-                merged.append(dict(start=r['start'],end=r['end']))
-        direction_coverage.append(dict(direction=d['id'], spans=merged,
-                                       confirmed_m=sum(r['end']-r['start'] for r in merged)))
+                merged.append(dict(start=r['start'], end=r['end']))
+        entry = dict(direction=root_d['id'], members=members, spans=merged,
+                     confirmed_m=sum(r['end'] - r['start'] for r in merged))
+        entry['by_direction'] = {}
+        for member in members:
+            mapped = road.view_rows(s, member, 'evidence')
+            clear_ids = {r.get('evidence') for r in spans}
+            local = [dict(start=e['start'], end=e['end']) for e in mapped if e['id'] in clear_ids]
+            local_merged = []
+            for span in sorted(local, key=lambda span: (span['start'], span['end'])):
+                if local_merged and span['start'] <= local_merged[-1]['end']:
+                    local_merged[-1]['end'] = max(local_merged[-1]['end'], span['end'])
+                else:
+                    local_merged.append(span)
+            entry['by_direction'][member] = dict(spans=local_merged,
+                                                 confirmed_m=sum(span['end'] - span['start'] for span in local_merged))
+        direction_coverage.append(entry)
     for shift in s.all('shift'):
         actual = sum(r['minutes'] for r in s.all('receipt') if r['shift'] == shift['id'] and not r.get('superseded_by'))
         if actual != shift['consumed']:

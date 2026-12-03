@@ -96,8 +96,11 @@ def plan(s, v, shift, items, exclude=None):
             connected = same_direction or item['direction'] in s.get('direction', earlier['direction'])['next']
             require(connected, '路线方向未接续', 'DISCONNECTED')
         for other in [i for o in others for i in o['items']] + verified:
-            require(other['direction'] != item['direction'] or not overlap(other, item) or not kinds(other) & kinds(item),
-                    '区间同类作业已承诺', 'OCCUPIED')
+            if road.origin(s, other['direction'])[0] == road.origin(s, item['direction'])[0]:
+                actual_other = road.to_origin(s, other)
+                actual_item = road.to_origin(s, item)
+                require(not overlap(actual_other, actual_item) or not kinds(other) & kinds(item),
+                        '区间同类作业已承诺', 'OCCUPIED')
         if item['passes']:
             require(blade and blade['vehicle'] == v['id'] and predicted < blade['rated'] and
                     item['target_width'] <= width(blade, item['passes'], predicted, direction['physical_width']),

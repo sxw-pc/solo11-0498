@@ -1,0 +1,326 @@
+[
+  {
+    "op": "road configure",
+    "input": {
+      "command_id": "split-1",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "direction": "老路",
+      "length": 100,
+      "physical_width": 450,
+      "single_width": 200,
+      "normal_width": 300,
+      "max_snow": 2,
+      "evidence_minutes": 120,
+      "retest_minutes": 30,
+      "allowed_materials": [
+        "盐水"
+      ],
+      "valid_from": "2026-01-08T08:00:00Z"
+    }
+  },
+  {
+    "op": "work vehicle",
+    "input": {
+      "command_id": "split-2",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "vehicle": "一号车",
+      "capacity": 4000
+    }
+  },
+  {
+    "op": "work blade",
+    "input": {
+      "command_id": "split-3",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 1,
+      "vehicle": "一号车",
+      "blade": "一号刀",
+      "rated": 350,
+      "wear_per_pass": 20
+    }
+  },
+  {
+    "op": "work shift-open",
+    "input": {
+      "command_id": "split-4",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "shift": "白班",
+      "vehicle": "一号车",
+      "crew": "甲组",
+      "end_at": "2026-01-08T10:00:00Z",
+      "budget": 60
+    }
+  },
+  {
+    "op": "work vehicle",
+    "input": {
+      "command_id": "split-5",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "vehicle": "二号车",
+      "capacity": 4000
+    }
+  },
+  {
+    "op": "work blade",
+    "input": {
+      "command_id": "split-6",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 1,
+      "vehicle": "二号车",
+      "blade": "二号刀",
+      "rated": 350,
+      "wear_per_pass": 20
+    }
+  },
+  {
+    "op": "work shift-open",
+    "input": {
+      "command_id": "split-7",
+      "actor": "值班员",
+      "at": "2026-01-08T08:00:00Z",
+      "received_at": "2026-01-08T08:00:00Z",
+      "expected_version": 0,
+      "shift": "支援班",
+      "vehicle": "二号车",
+      "crew": "乙组",
+      "end_at": "2026-01-08T10:00:00Z",
+      "budget": 60
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "split-8",
+      "actor": "巡测员",
+      "at": "2026-01-08T08:01:00Z",
+      "received_at": "2026-01-08T08:01:00Z",
+      "expected_version": 1,
+      "direction": "老路",
+      "start": 0,
+      "end": 30,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "split-9",
+      "actor": "巡测员",
+      "at": "2026-01-08T08:01:00Z",
+      "received_at": "2026-01-08T08:01:00Z",
+      "expected_version": 1,
+      "direction": "老路",
+      "start": 70,
+      "end": 100,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "split-10",
+      "actor": "值班员",
+      "at": "2026-01-08T08:02:00Z",
+      "received_at": "2026-01-08T08:02:00Z",
+      "expected_version": 0,
+      "vehicle": "一号车",
+      "shift": "白班",
+      "order": "旧清雪",
+      "items": [
+        {
+          "direction": "老路",
+          "start": 30,
+          "end": 70,
+          "minutes": 10,
+          "passes": 1,
+          "target_width": 300
+        }
+      ]
+    }
+  },
+  {
+    "op": "road split",
+    "input": {
+      "command_id": "split-bad-cut",
+      "actor": "值班员",
+      "at": "2026-01-08T08:10:00Z",
+      "received_at": "2026-01-08T08:10:00Z",
+      "expected_version": 1,
+      "direction": "老路",
+      "cut": 100,
+      "left": "左段",
+      "right": "右段"
+    },
+    "error": "INVALID"
+  },
+  {
+    "op": "road split",
+    "input": {
+      "command_id": "split-bad-id",
+      "actor": "值班员",
+      "at": "2026-01-08T08:10:00Z",
+      "received_at": "2026-01-08T08:10:00Z",
+      "expected_version": 1,
+      "direction": "老路",
+      "cut": 40,
+      "left": "左段",
+      "right": "老路"
+    },
+    "error": "CONFLICT"
+  },
+  {
+    "op": "road split",
+    "input": {
+      "command_id": "split-11",
+      "actor": "值班员",
+      "at": "2026-01-08T08:10:00Z",
+      "received_at": "2026-01-08T08:10:00Z",
+      "expected_version": 1,
+      "direction": "老路",
+      "cut": 40,
+      "left": "左段",
+      "right": "右段"
+    }
+  },
+  {
+    "op": "road split",
+    "input": {
+      "command_id": "split-twice",
+      "actor": "值班员",
+      "at": "2026-01-08T08:10:00Z",
+      "received_at": "2026-01-08T08:10:00Z",
+      "expected_version": 2,
+      "direction": "老路",
+      "cut": 20,
+      "left": "又一段",
+      "right": "再一段"
+    },
+    "error": "STATE_CONFLICT"
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "split-12",
+      "actor": "值班员",
+      "at": "2026-01-08T08:11:00Z",
+      "received_at": "2026-01-08T08:11:00Z",
+      "expected_version": 0,
+      "vehicle": "二号车",
+      "shift": "支援班",
+      "order": "重叠申请",
+      "items": [
+        {
+          "direction": "右段",
+          "start": 1,
+          "end": 29,
+          "minutes": 5,
+          "passes": 1,
+          "target_width": 300
+        }
+      ]
+    },
+    "error": "OCCUPIED"
+  },
+  {
+    "op": "work dispatch",
+    "input": {
+      "command_id": "split-13",
+      "actor": "值班员",
+      "at": "2026-01-08T08:11:00Z",
+      "received_at": "2026-01-08T08:11:00Z",
+      "expected_version": 0,
+      "vehicle": "二号车",
+      "shift": "支援班",
+      "order": "接续申请",
+      "items": [
+        {
+          "direction": "右段",
+          "start": 30,
+          "end": 35,
+          "minutes": 5,
+          "passes": 1,
+          "target_width": 300
+        }
+      ]
+    }
+  },
+  {
+    "op": "work receipt",
+    "input": {
+      "command_id": "split-14",
+      "actor": "一号车组",
+      "at": "2026-01-08T08:16:00Z",
+      "received_at": "2026-01-08T08:16:00Z",
+      "expected_version": 1,
+      "order": "旧清雪",
+      "item": "旧清雪/1",
+      "start": 30,
+      "end": 70,
+      "start_at": "2026-01-08T08:08:00Z",
+      "end_at": "2026-01-08T08:12:00Z",
+      "minutes": 4,
+      "receipt": "跨切清雪",
+      "clear": "success",
+      "passes": 1,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "road observe",
+    "input": {
+      "command_id": "split-15",
+      "actor": "巡测员",
+      "at": "2026-01-08T08:17:00Z",
+      "received_at": "2026-01-08T08:17:00Z",
+      "expected_version": 1,
+      "direction": "右段",
+      "start": 0,
+      "end": 30,
+      "width": 320,
+      "snow": 0,
+      "ice": false
+    }
+  },
+  {
+    "op": "work receipt",
+    "input": {
+      "command_id": "split-16",
+      "actor": "一号车组",
+      "at": "2026-01-08T08:20:00Z",
+      "received_at": "2026-01-08T08:20:00Z",
+      "expected_version": 2,
+      "order": "旧清雪",
+      "item": "旧清雪/1",
+      "start": 30,
+      "end": 70,
+      "start_at": "2026-01-08T08:08:00Z",
+      "end_at": "2026-01-08T08:12:00Z",
+      "minutes": 4,
+      "receipt": "失败更正",
+      "supersedes": "跨切清雪",
+      "clear": "failed"
+    }
+  }
+]
